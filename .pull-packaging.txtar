@@ -1,0 +1,17 @@
+-- config.json --
+{
+  "license": "BSD-3-Clause",
+  "targets": {
+    "cask": {},
+    "arch": {},
+    "nix": {},
+    "scoop": {},
+    "winget": {},
+    "chocolatey": {},
+    "ebuild-binary": {
+      "category": "dev-go"
+    }
+  }
+}
+-- adoption-blockers.txt --
+Validate latest release and existing Gentoo identity, new Homebrew/Scoop/WinGet/Chocolatey/Arch/Nix recipes; discover documentation from GoReleaser. Wire draft attachment and retire legacy overlay updater only after receiver verification.
