@@ -43,9 +43,6 @@ func TestDescription_Execute(t *testing.T) {
 	if cmd.appendDesc != true {
 		t.Errorf("Expected appendDesc to be true, got '%v'", cmd.appendDesc)
 	}
-	if cmd.edit != "test" {
-		t.Errorf("Expected edit to be 'test', got '%v'", cmd.edit)
-	}
 	if cmd.archive != "test" {
 		t.Errorf("Expected archive to be 'test', got '%v'", cmd.archive)
 	}

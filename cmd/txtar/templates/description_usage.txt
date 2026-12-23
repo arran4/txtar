@@ -9,9 +9,9 @@ Subcommands:
 
 
 Flags:
-    --replace, -r       (default: false)   Replace description
-    --append, -a        (default: false)   Append to description
-    --edit, -e string   (default: "")      Edit specific lines (format: <start>-<end>)
+    --replace, -r        (default: false)   Replace description
+    --append, -a         (default: false)   Append to description
+    --edit, -e *string   (default: nil)     Edit specific lines (format: <start>-<end>)
 
 Positional Arguments:
     <archive>  Archive file

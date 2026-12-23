@@ -3,12 +3,14 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Comment)(nil)
@@ -16,8 +18,8 @@ var _ Cmd = (*Comment)(nil)
 type Comment struct {
 	*RootCmd
 	Flags         *flag.FlagSet
-	comment       string
-	file          string
+	comment       *string
+	file          *string
 	archive       string
 	SubCommands   map[string]func() Cmd
 	CommandAction func(c *Comment) error
@@ -77,7 +79,8 @@ func (c *Comment) Execute(args []string) error {
 						return fmt.Errorf("flag %s requires a value", name)
 					}
 				}
-				c.comment = value
+				s := value
+				c.comment = &s
 
 			case "file":
 				if !hasValue {
@@ -88,7 +91,8 @@ func (c *Comment) Execute(args []string) error {
 						return fmt.Errorf("flag %s requires a value", name)
 					}
 				}
-				c.file = value
+				s := value
+				c.file = &s
 			default:
 				return fmt.Errorf("unknown flag: --%s", name)
 			}
@@ -123,7 +127,8 @@ func (c *Comment) Execute(args []string) error {
 							return fmt.Errorf("flag -%s requires a value", char)
 						}
 					}
-					c.comment = value
+					s := value
+					c.comment = &s
 				}
 
 				if char == "f" {
@@ -146,7 +151,8 @@ func (c *Comment) Execute(args []string) error {
 							return fmt.Errorf("flag -%s requires a value", char)
 						}
 					}
-					c.file = value
+					s := value
+					c.file = &s
 				}
 				if !found {
 					return fmt.Errorf("unknown flag: -%s", char)
@@ -195,16 +201,42 @@ func (c *RootCmd) NewComment() *Comment {
 		SubCommands: make(map[string]func() Cmd),
 	}
 
-	set.StringVar(&v.comment, "comment", "", "Set comment to text")
-	set.StringVar(&v.comment, "c", "", "Set comment to text")
+	set.Func("comment", "Set comment to text", func(s string) error {
+		v.comment = &s
+		return nil
+	})
+	set.Func("c", "Set comment to text", func(s string) error {
+		v.comment = &s
+		return nil
+	})
 
-	set.StringVar(&v.file, "file", "", "Set comment from file (use - for stdin)")
-	set.StringVar(&v.file, "f", "", "Set comment from file (use - for stdin)")
+	set.Func("file", "Set comment from file (use - for stdin)", func(s string) error {
+		v.file = &s
+		return nil
+	})
+	set.Func("f", "Set comment from file (use - for stdin)", func(s string) error {
+		v.file = &s
+		return nil
+	})
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Comment) error {
 
-		cli.Comment(c.comment, c.file, c.archive)
+		err := cli.Comment(c.comment, c.file, c.archive)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("comment failed: %w", err)
+		}
 		return nil
 	}
 

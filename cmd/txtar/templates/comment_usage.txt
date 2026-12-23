@@ -9,8 +9,8 @@ Subcommands:
 
 
 Flags:
-    --comment, -c string   (default: "")   Set comment to text
-    --file, -f string      (default: "")   Set comment from file (use - for stdin)
+    --comment, -c *string   (default: nil)   Set comment to text
+    --file, -f *string      (default: nil)   Set comment from file (use - for stdin)
 
 Positional Arguments:
     <archive>  Archive file
