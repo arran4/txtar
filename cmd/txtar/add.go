@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Add)(nil)
@@ -179,7 +181,21 @@ func (c *RootCmd) NewAdd() *Add {
 
 	v.CommandAction = func(c *Add) error {
 
-		cli.Add(c.recursive, c.follow, c.archive, c.files...)
+		err := cli.Add(c.recursive, c.follow, c.archive, c.files...)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("add failed: %w", err)
+		}
 		return nil
 	}
 

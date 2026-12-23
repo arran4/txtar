@@ -3,12 +3,14 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Delete)(nil)
@@ -138,7 +140,21 @@ func (c *RootCmd) NewDelete() *Delete {
 
 	v.CommandAction = func(c *Delete) error {
 
-		cli.Delete(c.archive, c.files...)
+		err := cli.Delete(c.archive, c.files...)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("delete failed: %w", err)
+		}
 		return nil
 	}
 

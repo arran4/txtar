@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Create)(nil)
@@ -219,7 +221,21 @@ func (c *RootCmd) NewCreate() *Create {
 
 	v.CommandAction = func(c *Create) error {
 
-		cli.Create(c.recursive, c.trim, c.follow, c.name, c.depth, c.files...)
+		err := cli.Create(c.recursive, c.trim, c.follow, c.name, c.depth, c.files...)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("create failed: %w", err)
+		}
 		return nil
 	}
 

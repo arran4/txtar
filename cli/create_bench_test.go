@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -27,21 +28,12 @@ func BenchmarkCreate(b *testing.B) {
 		}
 	}
 
-	// Disable stdout
-	oldStdout := os.Stdout
-	defer func() { os.Stdout = oldStdout }()
-
-	f, err := os.Open(os.DevNull)
-	if err != nil {
-		b.Fatal(err)
-	}
-	os.Stdout = f
-	defer func() { _ = f.Close() }()
-
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		// Run Create on the temp directory
 		// We use recursive=true, trim=false, follow=false, glob="", depth=-1
-		Create(true, false, false, "", -1, tmpDir)
+		if err := createArchive(io.Discard, filepath.WalkDir, os.ReadFile, true, false, false, "", -1, []string{tmpDir}); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
