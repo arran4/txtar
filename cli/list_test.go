@@ -13,9 +13,9 @@ func TestList(t *testing.T) {
 	dir := t.TempDir()
 
 	tests := []struct {
-		name      string
-		content   string
-		expected  []string
+		name     string
+		content  string
+		expected []string
 	}{
 		{
 			name: "standard archive",
@@ -31,14 +31,19 @@ content2
 			},
 		},
 		{
-			name: "missing final newline",
+			name:    "missing final newline",
 			content: "-- file1 --\nabc",
 			expected: []string{
-				"0 0 4 file1",
+				"0 0 3 file1",
 			},
 		},
 		{
-			name: "empty file",
+			name:     "CRLF padded marker",
+			content:  "comment\r\n--  file1  --\r\nabc\r\n-- file2 --\r\nlast",
+			expected: []string{"0 9 5 file1", "1 29 4 file2"},
+		},
+		{
+			name:    "empty file",
 			content: "-- file1 --\n-- file2 --\n",
 			expected: []string{
 				"0 0 0 file1",
