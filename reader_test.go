@@ -278,3 +278,54 @@ content2`
 		}
 	}
 }
+
+func TestReaderCommentOnlyOnce(t *testing.T) {
+	for _, input := range []string{"", "comment"} {
+		r := NewReader(strings.NewReader(input))
+		got, err := r.ReadComment()
+		if err != nil || string(got) != input {
+			t.Fatalf("comment: %q %v", got, err)
+		}
+		if _, err := r.ReadComment(); err == nil {
+			t.Fatal("second comment read succeeded")
+		}
+	}
+}
+
+func TestReaderPhysicalOffsetsAndRawContents(t *testing.T) {
+	input := "comment\r\n--  first  --\r\nbody\r\n-- second --\nlast"
+	for _, size := range []int{1, 3, 32 * 1024} {
+		r := NewReader(strings.NewReader(input))
+		f, err := r.Next()
+		if err != nil || f.Name != "first" || r.MarkerOffset() != 9 {
+			t.Fatalf("first marker: %v, %v offset %d", f, err, r.MarkerOffset())
+		}
+		buf := make([]byte, size)
+		var out bytes.Buffer
+		for {
+			n, err := r.Read(buf)
+			out.Write(buf[:n])
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if out.String() != "body\r\n" {
+			t.Fatalf("first bytes %q", out.String())
+		}
+		f, err = r.Next()
+		if err != nil || f.Name != "second" || r.MarkerOffset() != int64(strings.Index(input, "-- second --")) {
+			t.Fatalf("second marker: %v, %v offset %d", f, err, r.MarkerOffset())
+		}
+		got, err := io.ReadAll(r)
+		if err != nil || string(got) != "last" {
+			t.Fatalf("second bytes %q %v", got, err)
+		}
+	}
+	a := Parse([]byte(input))
+	if got := string(a.Files[1].Data); got != "last\n" {
+		t.Fatalf("normalized final data %q", got)
+	}
+}

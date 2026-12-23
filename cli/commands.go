@@ -113,18 +113,6 @@ func List(archive string) {
 
 	r := txtar.NewReader(f)
 
-	// Calculate offsets
-	// Start with comment
-	comment, err := r.ReadComment()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error reading archive comment: %v\n", err)
-		os.Exit(1)
-	}
-	offset := int64(len(txtar.FixNL(comment)))
-
-	// Reuse buffer for reading content
-	buf := make([]byte, 32*1024)
-
 	i := 0
 	for {
 		header, err := r.Next()
@@ -136,43 +124,15 @@ func List(archive string) {
 			os.Exit(1)
 		}
 
-		realSize, endsInNL, err := consumeAndCount(r, buf)
+		offset := r.MarkerOffset()
+		size, err := io.Copy(io.Discard, r)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error reading archive content: %v\n", err)
 			os.Exit(1)
 		}
-
-		size := realSize
-		if realSize > 0 && !endsInNL {
-			size++
-		}
-
 		fmt.Printf("%d %d %d %s\n", i, offset, size, header.Name)
 
-		marker := fmt.Sprintf("-- %s --\n", header.Name)
-		offset += int64(len(marker))
-		offset += size
-
 		i++
-	}
-}
-
-func consumeAndCount(r io.Reader, buf []byte) (int64, bool, error) {
-	var size int64
-	var lastByte byte
-	for {
-		n, err := r.Read(buf)
-		if n > 0 {
-			size += int64(n)
-			lastByte = buf[n-1]
-		}
-		if err == io.EOF {
-			// If size > 0, check if last byte was newline
-			return size, size > 0 && lastByte == '\n', nil
-		}
-		if err != nil {
-			return size, false, err
-		}
 	}
 }
 
