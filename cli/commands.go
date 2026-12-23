@@ -3,13 +3,13 @@ package cli
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"txtar"
 	"txtar/internal/clifs"
 )
-
 
 // Create is a subcommand `txtar create` -- Create a new archive
 //
@@ -21,10 +21,17 @@ import (
 //	name:		--name			(default: "")		Name filter (glob pattern)
 //	depth:		--depth			(default: -1)		Max depth
 //	files:		...				Files/dirs to add
-func Create(recursive bool, trim bool, follow bool, name string, depth int, files ...string) {
+func Create(recursive bool, trim bool, follow bool, name string, depth int, files ...string) error {
+	return createArchive(os.Stdout, filepath.WalkDir, os.ReadFile, recursive, trim, follow, name, depth, files)
+}
+
+func createArchive(out io.Writer, walk func(string, fs.WalkDirFunc) error, readFile func(string) ([]byte, error), recursive, trim, follow bool, name string, depth int, files []string) error {
+	if _, err := filepath.Match(name, ""); err != nil {
+		return fmt.Errorf("invalid name pattern %q: %w", name, err)
+	}
 	a := new(txtar.Archive)
 	for _, file := range files {
-		err := filepath.WalkDir(file, func(path string, d os.DirEntry, err error) error {
+		err := walk(file, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
@@ -67,7 +74,7 @@ func Create(recursive bool, trim bool, follow bool, name string, depth int, file
 				}
 			}
 
-			data, err := os.ReadFile(path)
+			data, err := readFile(path)
 			if err != nil {
 				return err
 			}
@@ -85,10 +92,10 @@ func Create(recursive bool, trim bool, follow bool, name string, depth int, file
 			return nil
 		})
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error walking path %s: %v\n", file, err)
+			return fmt.Errorf("walking path %s: %w", file, err)
 		}
 	}
-	fmt.Print(string(txtar.Format(a)))
+	return writeOutput(out, txtar.Format(a))
 }
 
 // List is a subcommand `txtar list` -- List files in archive with index, offset, size, name
@@ -177,60 +184,54 @@ func consumeAndCount(r io.Reader, buf []byte) (int64, bool, error) {
 //	follow:		-f --follow		(default: false)	Follow symlinks
 //	archive:	@1	Archive file
 //	files:		...	Files to add
-func Add(recursive bool, follow bool, archive string, files ...string) {
-	a, err := txtar.ParseFile(archive)
+func Add(recursive bool, follow bool, archive string, files ...string) error {
+	return addToArchive(os.ReadFile, filepath.WalkDir, os.Stat, replaceArchive, recursive, follow, archive, files)
+}
+
+func addToArchive(readFile func(string) ([]byte, error), walk func(string, fs.WalkDirFunc) error, stat func(string) (fs.FileInfo, error), writeFile func(string, []byte) error, recursive, follow bool, archive string, files []string) error {
+	a, err := readArchive(readFile, archive)
 	if err != nil {
-		if os.IsNotExist(err) {
-			a = new(txtar.Archive)
-		} else {
-			fmt.Fprintf(os.Stderr, "Error parsing archive: %v\n", err)
-			os.Exit(1)
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("reading archive: %w", err)
 		}
+		a = new(txtar.Archive)
 	}
 
 	for _, file := range files {
 		if recursive {
-			_ = filepath.Walk(file, func(path string, info os.FileInfo, err error) error {
+			err := walk(file, func(path string, info fs.DirEntry, err error) error {
 				if err != nil {
 					return err
 				}
-				if info.IsDir() {
+				if info.IsDir() || (!follow && info.Type()&os.ModeSymlink != 0) {
 					return nil
 				}
-				// Skip symlinks
-				if !follow && info.Mode()&os.ModeSymlink != 0 {
-					return nil
-				}
-				data, err := os.ReadFile(path)
+				data, err := readFile(path)
 				if err != nil {
 					return err
 				}
 				a.Set(path, data)
 				return nil
 			})
-		} else {
-			info, err := os.Stat(file)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error stating file %s: %v\n", file, err)
-				continue
+				return fmt.Errorf("walking path %s: %w", file, err)
+			}
+		} else {
+			info, err := stat(file)
+			if err != nil {
+				return fmt.Errorf("stating file %s: %w", file, err)
 			}
 			if info.IsDir() {
-				fmt.Fprintf(os.Stderr, "Skipping directory %s (use -r)\n", file)
-				continue
+				return fmt.Errorf("%s is a directory (use -r)", file)
 			}
-			data, err := os.ReadFile(file)
+			data, err := readFile(file)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error reading file %s: %v\n", file, err)
-				continue
+				return fmt.Errorf("reading file %s: %w", file, err)
 			}
 			a.Set(file, data)
 		}
 	}
-
-	if err := os.WriteFile(archive, txtar.Format(a), 0644); err != nil {
-		fmt.Fprintf(os.Stderr, "Error writing archive: %v\n", err)
-		os.Exit(1)
-	}
+	return writeFile(archive, txtar.Format(a))
 }
 
 // Append is a subcommand `txtar append` -- Alias for add
@@ -241,8 +242,8 @@ func Add(recursive bool, follow bool, archive string, files ...string) {
 //	follow:		-f --follow		(default: false)	Follow symlinks
 //	archive:	@1	Archive file
 //	files:		...	Files to append
-func Append(recursive bool, follow bool, archive string, files ...string) {
-	Add(recursive, follow, archive, files...)
+func Append(recursive bool, follow bool, archive string, files ...string) error {
+	return Add(recursive, follow, archive, files...)
 }
 
 // Delete is a subcommand `txtar delete` -- Delete files from archive
@@ -251,39 +252,34 @@ func Append(recursive bool, follow bool, archive string, files ...string) {
 //
 //	archive:	@1	Archive file
 //	files:		...	Files to delete (names or glob patterns)
-func Delete(archive string, files ...string) {
-	a, err := txtar.ParseFile(archive)
+func Delete(archive string, files ...string) error {
+	return deleteFromArchive(os.ReadFile, replaceArchive, archive, files)
+}
+
+func deleteFromArchive(readFile func(string) ([]byte, error), writeFile func(string, []byte) error, archive string, files []string) error {
+	a, err := readArchive(readFile, archive)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error parsing archive: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("reading archive: %w", err)
 	}
-
-	// Collect files to delete
 	var toDelete []string
-
 	for _, pattern := range files {
-		// Check if it's a pattern
 		if strings.ContainsAny(pattern, "*?[]") {
+			if _, err := filepath.Match(pattern, ""); err != nil {
+				return fmt.Errorf("invalid member pattern %q: %w", pattern, err)
+			}
 			for _, f := range a.Files {
-				matched, _ := filepath.Match(pattern, f.Name)
-				if matched {
+				if matched, _ := filepath.Match(pattern, f.Name); matched {
 					toDelete = append(toDelete, f.Name)
 				}
 			}
 		} else {
-			// Exact match
 			toDelete = append(toDelete, pattern)
 		}
 	}
-
 	for _, name := range toDelete {
 		a.Delete(name)
 	}
-
-	if err := os.WriteFile(archive, txtar.Format(a), 0644); err != nil {
-		fmt.Fprintf(os.Stderr, "Error writing archive: %v\n", err)
-		os.Exit(1)
-	}
+	return writeFile(archive, txtar.Format(a))
 }
 
 // Cat is a subcommand `txtar cat` -- Extract or display archive content
@@ -293,88 +289,74 @@ func Delete(archive string, files ...string) {
 //	archive:	@1				Archive file
 //	txt:		-t --txt		(default: false)	Extract/cat content of files inside archive
 //	files:		...				Files to extract (names in archive)
-func Cat(archive string, txt bool, files ...string) {
+func Cat(archive string, txt bool, files ...string) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return fmt.Errorf("reading archive: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	return catArchive(f, os.Stdout, txt, files)
+}
+
+func catArchive(in io.Reader, out io.Writer, txt bool, files []string) error {
 	if !txt {
-		f, err := os.Open(archive)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error reading archive: %v\n", err)
-			os.Exit(1)
-		}
-		defer func() { _ = f.Close() }()
-		if _, err := io.Copy(os.Stdout, f); err != nil {
-			fmt.Fprintf(os.Stderr, "Error writing to stdout: %v\n", err)
-			os.Exit(1)
-		}
-		return
+		_, err := io.Copy(out, in)
+		return err
 	}
-
+	r := txtar.NewReader(in)
 	if len(files) == 0 {
-		f, err := os.Open(archive)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error parsing archive: %v\n", err)
-			os.Exit(1)
-		}
-		defer func() { _ = f.Close() }()
-
-		r := txtar.NewReader(f)
-		for {
-			_, err := r.Next()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "Error parsing archive: %v\n", err)
-				os.Exit(1)
-			}
-			if _, err := io.Copy(os.Stdout, r); err != nil {
-				fmt.Fprintf(os.Stderr, "Error writing to stdout: %v\n", err)
-				os.Exit(1)
-			}
-		}
-		return
-	}
-
-	for _, file := range files {
-		found := false
-		err := func() error {
-			f, err := os.Open(archive)
+		for _, err := range r.All() {
 			if err != nil {
 				return err
 			}
-			defer func() { _ = f.Close() }()
-
-			r := txtar.NewReader(f)
-			for {
-				hdr, err := r.Next()
-				if err == io.EOF {
-					break
-				}
-				if err != nil {
-					return err
-				}
-
-				matched, _ := filepath.Match(file, hdr.Name)
-				if matched {
-					if _, err := io.Copy(os.Stdout, r); err != nil {
-						// Error writing to stdout, probably fatal
-						fmt.Fprintf(os.Stderr, "Error writing to stdout: %v\n", err)
-						os.Exit(1)
-					}
-					found = true
-				}
+			if _, err := io.Copy(out, r); err != nil {
+				return err
 			}
-			return nil
-		}()
-
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error parsing archive: %v\n", err)
-			os.Exit(1)
 		}
-
-		if !found {
-			fmt.Fprintf(os.Stderr, "File %s not found in archive\n", file)
+		return nil
+	}
+	for _, pattern := range files {
+		if _, err := filepath.Match(pattern, ""); err != nil {
+			return fmt.Errorf("invalid member pattern %q: %w", pattern, err)
 		}
 	}
+	// Validate each selection before emitting content. Preserve the user's
+	// pattern order (including repeated matches) and raw member bytes.
+	selected := make([][][]byte, len(files))
+	for entry, err := range r.All() {
+		if err != nil {
+			return err
+		}
+		var matches []int
+		for i, pattern := range files {
+			if matched, _ := filepath.Match(pattern, entry.Name); matched {
+				matches = append(matches, i)
+			}
+		}
+		if len(matches) == 0 {
+			continue
+		}
+		data, err := io.ReadAll(r)
+		if err != nil {
+			return err
+		}
+		for _, i := range matches {
+			selected[i] = append(selected[i], data)
+		}
+	}
+	for i, entries := range selected {
+		if len(entries) == 0 {
+			return fmt.Errorf("File %s not found in archive", files[i])
+		}
+	}
+	for _, entries := range selected {
+		for _, data := range entries {
+			if err := writeOutput(out, data); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Comment is a subcommand `txtar comment` -- Show or set archive comment
@@ -426,7 +408,6 @@ func Comment(comment string, file string, archive string) {
 		os.Exit(1)
 	}
 }
-
 
 // Extract is a subcommand `txtar extract` -- Extract files from an archive
 //

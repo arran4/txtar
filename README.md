@@ -21,7 +21,7 @@ The `txtar` CLI provides commands to manage txtar archives.
 
 ### Create
 
-Create a new archive from files or directories.
+Create a new archive from files or directories. All requested paths must be readable before archive output is written. A shell redirection can still truncate its own destination; use `add` to update an existing archive.
 
 ```bash
 txtar create -r directory > archive.txtar
@@ -58,7 +58,7 @@ Flags:
 
 ### Add / Append
 
-Add files to an existing archive.
+Add files to an existing archive (or create it if missing). Use `-r` for directories. A missing or unreadable requested file fails the operation without changing the original archive. Updates replace the complete regular archive file only after all inputs have been read.
 
 ```bash
 txtar add archive.txtar file1 file2
@@ -66,7 +66,7 @@ txtar add archive.txtar file1 file2
 
 ### Delete
 
-Delete files from an archive.
+Delete files from an archive using names or glob patterns. Missing members are ignored; malformed patterns fail before writing.
 
 ```bash
 txtar delete archive.txtar file1
@@ -74,7 +74,7 @@ txtar delete archive.txtar file1
 
 ### Cat
 
-Extract content or display the archive.
+Extract content or display the archive. With `-t` and selected names or glob patterns, every pattern must match before any output is written. Matches retain the requested pattern order and original content bytes. A malformed pattern or missing member returns a nonzero exit status.
 
 ```bash
 # Display archive content

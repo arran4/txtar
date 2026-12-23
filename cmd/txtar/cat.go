@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Cat)(nil)
@@ -159,7 +161,21 @@ func (c *RootCmd) NewCat() *Cat {
 
 	v.CommandAction = func(c *Cat) error {
 
-		cli.Cat(c.archive, c.txt, c.files...)
+		err := cli.Cat(c.archive, c.txt, c.files...)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("cat failed: %w", err)
+		}
 		return nil
 	}
 

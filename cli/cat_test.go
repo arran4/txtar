@@ -2,55 +2,12 @@ package cli
 
 import (
 	"bytes"
-	"io"
-	"os"
-	"path/filepath"
+	"strings"
 	"testing"
 	"txtar"
 )
 
 func TestCat(t *testing.T) {
-	// Helper to capture stdout/stderr
-	captureOutput := func(f func()) (string, string) {
-		oldStdout := os.Stdout
-		oldStderr := os.Stderr
-
-		rOut, wOut, _ := os.Pipe()
-		rErr, wErr, _ := os.Pipe()
-
-		os.Stdout = wOut
-		os.Stderr = wErr
-
-		outC := make(chan string)
-		errC := make(chan string)
-
-		go func() {
-			var buf bytes.Buffer
-			_, _ = io.Copy(&buf, rOut)
-			outC <- buf.String()
-		}()
-		go func() {
-			var buf bytes.Buffer
-			_, _ = io.Copy(&buf, rErr)
-			errC <- buf.String()
-		}()
-
-		f()
-
-		_ = wOut.Close()
-		_ = wErr.Close()
-
-		os.Stdout = oldStdout
-		os.Stderr = oldStderr
-
-		stdout := <-outC
-		stderr := <-errC
-
-		_ = rOut.Close()
-		_ = rErr.Close()
-
-		return stdout, stderr
-	}
 
 	tests := []struct {
 		name    string
@@ -107,26 +64,16 @@ func TestCat(t *testing.T) {
 			txt:     true,
 			files:   []string{"missing"},
 			wantOut: "",
-			wantErr: "File missing not found in archive\n",
+			wantErr: "File missing not found in archive",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tmpDir := t.TempDir()
-			archivePath := filepath.Join(tmpDir, "test.txtar")
-
-			// Create archive
-			a := new(txtar.Archive)
-			a.Files = tt.archive
-			rawArchive := txtar.Format(a)
-			if err := os.WriteFile(archivePath, rawArchive, 0644); err != nil {
-				t.Fatal(err)
-			}
-
-			stdout, stderr := captureOutput(func() {
-				Cat(archivePath, tt.txt, tt.files...)
-			})
+			rawArchive := txtar.Format(&txtar.Archive{Files: tt.archive})
+			var output bytes.Buffer
+			err := catArchive(bytes.NewReader(rawArchive), &output, tt.txt, tt.files)
+			stdout := output.String()
 
 			// For txt=false, compare with raw archive content
 			if !tt.txt {
@@ -139,8 +86,10 @@ func TestCat(t *testing.T) {
 				}
 			}
 
-			if stderr != tt.wantErr {
-				t.Errorf("got stderr %q, want %q", stderr, tt.wantErr)
+			if tt.wantErr == "" && err != nil {
+				t.Fatal(err)
+			} else if tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Errorf("got error %v, want %q", err, tt.wantErr)
 			}
 		})
 	}
