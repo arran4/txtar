@@ -39,10 +39,13 @@ func TestSymlinkVulnerability(t *testing.T) {
 
 	// Run Create on the target directory
 	// recursive=true, trim=false, follow=false, name="", depth=-1, files=[targetDir]
-	Create(true, false, false, "", -1, targetDir)
+	createErr := Create(true, false, false, "", -1, targetDir)
 
 	_ = w.Close()
 	os.Stdout = oldStdout
+	if createErr != nil {
+		t.Fatal(createErr)
+	}
 
 	var buf bytes.Buffer
 	_, _ = io.Copy(&buf, r)
@@ -83,7 +86,9 @@ func TestSymlinkVulnerability_Add(t *testing.T) {
 
 	// Run Add on the target directory
 	// recursive=true, follow=false, archive=archivePath, files=[targetDir]
-	Add(true, false, archivePath, targetDir)
+	if err := Add(true, false, archivePath, targetDir); err != nil {
+		t.Fatal(err)
+	}
 
 	// Read the archive file
 	data, err := os.ReadFile(archivePath)
@@ -134,10 +139,13 @@ func TestSymlinkFollowing(t *testing.T) {
 
 	// Run Create on the directory with follow=true
 	// recursive=true, trim=false, follow=true, name="", depth=-1, files=[archiveDir]
-	Create(true, false, true, "", -1, archiveDir)
+	createErr := Create(true, false, true, "", -1, archiveDir)
 
 	_ = w.Close()
 	os.Stdout = oldStdout
+	if createErr != nil {
+		t.Fatal(createErr)
+	}
 
 	var buf bytes.Buffer
 	_, _ = io.Copy(&buf, r)
