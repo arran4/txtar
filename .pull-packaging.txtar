@@ -1,0 +1,19 @@
+-- config.json --
+{
+  "license": "BSD-3-Clause",
+  "targets": {
+    "cask": {},
+    "arch": {},
+    "nix": {},
+    "scoop": {},
+    "winget": {},
+    "chocolatey": {},
+    "ebuild-binary": {
+      "category": "dev-go",
+      "id": "txtar-bin",
+      "binary": "txtar",
+      "restrict": "strip",
+      "dodoc": ["LICENSE", "README.md"]
+    }
+  }
+}

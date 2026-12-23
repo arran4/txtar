@@ -1,0 +1,83 @@
+name: Pull Packager candidate verification
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: arran4/pull-packager@v0.1.16
+        with:
+          mode: release
+          tag: v0.0.9
+          targets: cask,arch,nix,ebuild-binary
+          output: candidate
+      - name: Verify historical candidate
+        run: |
+          set -euo pipefail
+          jq -e '.tag == "v0.0.9" and ([.files[].target] | unique | sort) == ["arch","cask","ebuild","nix"]' candidate/pull-packager-index.json
+          recipe=candidate/txtar-bin-0.0.9.ebuild
+          grep -F 'txtar_0.0.9_linux_amd64.tar.gz' "$recipe"
+          grep -F 'txtar_0.0.9_linux_arm64.tar.gz' "$recipe"
+          grep -F 'LICENSE' "$recipe"
+          grep -F 'README.md' "$recipe"
+      - name: Verify published executable and document membership
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          gh release download v0.0.9 --pattern 'txtar_0.0.9_linux_*.tar.gz' --pattern checksums.txt --dir "$tmp"
+          cd "$tmp"
+          for arch in amd64 arm64; do
+            archive="txtar_0.0.9_linux_${arch}.tar.gz"
+            awk -v name="$archive" '$2 == name {print}' checksums.txt > "$arch.sha256"
+            test "$(wc -l < "$arch.sha256")" -eq 1
+            sha256sum -c "$arch.sha256"
+            mkdir "$arch"
+            tar -xzf "$archive" -C "$arch" txtar LICENSE README.md
+            test -s "$arch/LICENSE" && test -s "$arch/README.md"
+          done
+          cmp amd64/LICENSE arm64/LICENSE
+          cmp amd64/README.md arm64/README.md
+          mkdir sample
+          printf 'one\n' > sample/file.txt
+          amd64/txtar create --recursive --trim sample > sample.txtar
+          [[ "$(amd64/txtar cat --txt sample.txtar file.txt)" == one ]]
+  release-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --snapshot --clean
+      - name: Verify legacy archives and additional Windows ZIPs
+        run: |
+          set -euo pipefail
+          for os in linux darwin windows; do
+            for arch in amd64 arm64; do
+              set -- dist/txtar_*_${os}_${arch}.tar.gz
+              [[ "$#" == 1 && -s "$1" ]]
+              tar -tzf "$1" | grep -x 'LICENSE'
+              tar -tzf "$1" | grep -x 'README.md'
+            done
+          done
+          for arch in amd64 arm64; do
+            set -- dist/txtar_*_windows_${arch}.zip
+            [[ "$#" == 1 && -s "$1" ]]
+            unzip -Z1 "$1" | grep -x 'txtar.exe'
+          done
