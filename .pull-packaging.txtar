@@ -9,9 +9,11 @@
     "winget": {},
     "chocolatey": {},
     "ebuild-binary": {
-      "category": "dev-go"
+      "category": "dev-go",
+      "id": "txtar-bin",
+      "binary": "txtar",
+      "restrict": "strip",
+      "dodoc": ["LICENSE", "README.md"]
     }
   }
 }
--- adoption-blockers.txt --
-Validate latest release and existing Gentoo identity, new Homebrew/Scoop/WinGet/Chocolatey/Arch/Nix recipes; discover documentation from GoReleaser. Wire draft attachment and retire legacy overlay updater only after receiver verification.
