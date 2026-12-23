@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"txtar/cli"
+	"txtar/cmd"
 )
 
 var _ Cmd = (*Description)(nil)
@@ -19,7 +21,7 @@ type Description struct {
 	Flags         *flag.FlagSet
 	replace       bool
 	appendDesc    bool
-	edit          string
+	edit          *string
 	archive       string
 	text          []string
 	SubCommands   map[string]func() Cmd
@@ -102,7 +104,8 @@ func (c *Description) Execute(args []string) error {
 						return fmt.Errorf("flag %s requires a value", name)
 					}
 				}
-				c.edit = value
+				s := value
+				c.edit = &s
 			default:
 				return fmt.Errorf("unknown flag: --%s", name)
 			}
@@ -147,7 +150,8 @@ func (c *Description) Execute(args []string) error {
 							return fmt.Errorf("flag -%s requires a value", char)
 						}
 					}
-					c.edit = value
+					s := value
+					c.edit = &s
 				}
 				if !found {
 					return fmt.Errorf("unknown flag: -%s", char)
@@ -211,13 +215,33 @@ func (c *RootCmd) NewDescription() *Description {
 	set.BoolVar(&v.appendDesc, "append", false, "Append to description")
 	set.BoolVar(&v.appendDesc, "a", false, "Append to description")
 
-	set.StringVar(&v.edit, "edit", "", "Edit specific lines (format: <start>-<end>)")
-	set.StringVar(&v.edit, "e", "", "Edit specific lines (format: <start>-<end>)")
+	set.Func("edit", "Edit specific lines (format: <start>-<end>)", func(s string) error {
+		v.edit = &s
+		return nil
+	})
+	set.Func("e", "Edit specific lines (format: <start>-<end>)", func(s string) error {
+		v.edit = &s
+		return nil
+	})
 	set.Usage = v.Usage
 
 	v.CommandAction = func(c *Description) error {
 
-		cli.Description(c.replace, c.appendDesc, c.edit, c.archive, c.text...)
+		err := cli.Description(c.replace, c.appendDesc, c.edit, c.archive, c.text...)
+		if err != nil {
+			if errors.Is(err, cmd.ErrPrintHelp) {
+				c.Usage()
+				return nil
+			}
+			if errors.Is(err, cmd.ErrHelp) {
+				fmt.Fprintf(os.Stderr, "Use '%s help' for more information.\n", os.Args[0])
+				return nil
+			}
+			if e, ok := err.(*cmd.ErrExitCode); ok {
+				return e
+			}
+			return fmt.Errorf("description failed: %w", err)
+		}
 		return nil
 	}
 

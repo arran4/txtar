@@ -84,6 +84,27 @@ txtar cat archive.txtar
 txtar cat -t archive.txtar file1
 ```
 
+### Comment / Description
+
+Both commands view or edit the archive preamble (text before its first file). Editing preserves the original member bytes.
+
+```bash
+# View the preamble
+txtar comment archive.txtar
+# Replace with text or file contents (including stdin)
+txtar comment -c "New description" archive.txtar
+txtar comment -f description.txt archive.txtar
+printf '%s\n' "New description" | txtar comment -f - archive.txtar
+# Clear the preamble
+txtar comment --comment "" archive.txtar
+# Replace, append, or edit lines using description
+txtar description -r archive.txtar "New description"
+txtar description -a archive.txtar "Additional information"
+txtar description -e 2-3 archive.txtar "Replacement lines"
+```
+
+Line ranges are one-based and inclusive, and must be within the existing preamble. An empty replacement clears the preamble, an empty append makes no changes, and an empty line-range replacement deletes the selected lines. Select exactly one edit mode; conflicting modes, invalid ranges, and text without an edit mode fail without changing the archive.
+
 ## Library Usage
 
 ### Archive Read/Write
