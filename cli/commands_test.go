@@ -91,7 +91,7 @@ func TestDelete(t *testing.T) {
 				"file2": "content2\n",
 				"fileA": "content3\n",
 			},
-			args: []string{"file?"},
+			args:     []string{"file?"},
 			expected: map[string]string{},
 		},
 		{
@@ -119,7 +119,7 @@ func TestDelete(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {			// Setup temporary directory for each test case
+		t.Run(tt.name, func(t *testing.T) { // Setup temporary directory for each test case
 			tmpDir := t.TempDir()
 			archivePath := filepath.Join(tmpDir, "test.txtar")
 
@@ -136,7 +136,9 @@ func TestDelete(t *testing.T) {
 			}
 
 			// Run Delete
-			Delete(archivePath, tt.args...)
+			if err := Delete(archivePath, tt.args...); err != nil {
+				t.Fatal(err)
+			}
 
 			// Verify result
 			verifyArchive(t, archivePath, tt.expected)
@@ -216,20 +218,22 @@ func TestCreate(t *testing.T) {
 			files:     []string{tmpDir},
 			want:      []string{tmpDir + "/file1.txt"},
 			notWant:   []string{tmpDir + "/subdir/file2.txt"},
-
 		},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {			// Capture stdout
+		t.Run(tt.name, func(t *testing.T) { // Capture stdout
 			oldStdout := os.Stdout
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			Create(tt.recursive, tt.trim, false, tt.glob, tt.depth, tt.files...)
+			err := Create(tt.recursive, tt.trim, false, tt.glob, tt.depth, tt.files...)
 
 			_ = w.Close()
 			os.Stdout = oldStdout
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			var buf bytes.Buffer
 			_, _ = io.Copy(&buf, r)
@@ -321,10 +325,13 @@ func TestCatOld(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			Cat(archivePath, true, tt.args...)
+			err := Cat(archivePath, true, tt.args...)
 
 			_ = w.Close()
 			os.Stdout = oldStdout
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			var buf bytes.Buffer
 			_, _ = io.Copy(&buf, r)
