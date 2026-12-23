@@ -3,17 +3,14 @@ Usage: txtar create [flags...] [files...]
 
 Create a new archive
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
-
 
 Flags:
-    --recursive, -r   (default: false)   Recursive
-    --trim, -t        (default: false)   Trim directory prefix
-    --follow, -f      (default: false)   Follow symlinks
-    --name string     (default: "")      Name filter (glob pattern)
-    --depth int       (default: -1)      Max depth
+    {{formatFlagRow 17 18 "--recursive, -r" "(default: false)" "Recursive"}}
+    {{formatFlagRow 17 18 "--trim, -t" "(default: false)" "Trim directory prefix"}}
+    {{formatFlagRow 17 18 "--follow, -f" "(default: false)" "Follow symlinks"}}
+    {{formatFlagRow 17 18 "--name string" "(default: \"\")" "Name filter (glob pattern)"}}
+    {{formatFlagRow 17 18 "--depth int" "(default: -1)" "Max depth"}}
+    {{formatFlagRow 17 18 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    [files...] Files/dirs to add
+    {{formatHelpRow 10 "[files...]" "Files/dirs to add"}}

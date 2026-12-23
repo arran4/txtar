@@ -3,10 +3,10 @@ Usage: txtar delete <archive> [files...]
 
 Delete files from archive
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
+
+Flags:
+    {{formatFlagRow 12 0 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    <archive>  Archive file
-    [files...] Files to delete (names or glob patterns)
+    {{formatHelpRow 10 "<archive>" "Archive file"}}
+    {{formatHelpRow 10 "[files...]" "Files to delete (names or glob patterns)"}}

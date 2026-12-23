@@ -3,9 +3,9 @@ Usage: txtar list <archive>
 
 List files in archive with index, offset, size, name
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
+
+Flags:
+    {{formatFlagRow 12 0 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    <archive>  Archive file
+    {{formatHelpRow 9 "<archive>" "Archive file"}}

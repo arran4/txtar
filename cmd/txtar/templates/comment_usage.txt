@@ -3,14 +3,11 @@ Usage: txtar comment [flags...] <archive>
 
 Show or set archive comment
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
-
 
 Flags:
-    --comment, -c *string   (default: nil)   Set comment to text
-    --file, -f *string      (default: nil)   Set comment from file (use - for stdin)
+    {{formatFlagRow 23 16 "--comment, -c *string" "(default: nil)" "Set comment to text"}}
+    {{formatFlagRow 23 16 "--file, -f *string" "(default: nil)" "Set comment from file (use - for stdin)"}}
+    {{formatFlagRow 23 16 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    <archive>  Archive file
+    {{formatHelpRow 9 "<archive>" "Archive file"}}
