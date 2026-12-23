@@ -136,7 +136,9 @@ func TestDelete(t *testing.T) {
 			}
 
 			// Run Delete
-			Delete(archivePath, tt.args...)
+			if err := Delete(archivePath, tt.args...); err != nil {
+				t.Fatal(err)
+			}
 
 			// Verify result
 			verifyArchive(t, archivePath, tt.expected)
@@ -225,10 +227,13 @@ func TestCreate(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			Create(tt.recursive, tt.trim, false, tt.glob, tt.depth, tt.files...)
+			err := Create(tt.recursive, tt.trim, false, tt.glob, tt.depth, tt.files...)
 
 			_ = w.Close()
 			os.Stdout = oldStdout
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			var buf bytes.Buffer
 			_, _ = io.Copy(&buf, r)
@@ -320,10 +325,13 @@ func TestCatOld(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			Cat(archivePath, true, tt.args...)
+			err := Cat(archivePath, true, tt.args...)
 
 			_ = w.Close()
 			os.Stdout = oldStdout
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			var buf bytes.Buffer
 			_, _ = io.Copy(&buf, r)

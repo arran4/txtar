@@ -64,7 +64,7 @@ func TestCat(t *testing.T) {
 			txt:     true,
 			files:   []string{"missing"},
 			wantOut: "",
-			wantErr: "File missing not found in archive",
+			wantErr: "file missing not found in archive",
 		},
 	}
 

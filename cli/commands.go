@@ -346,7 +346,7 @@ func catArchive(in io.Reader, out io.Writer, txt bool, files []string) error {
 	}
 	for i, entries := range selected {
 		if len(entries) == 0 {
-			return fmt.Errorf("File %s not found in archive", files[i])
+			return fmt.Errorf("file %s not found in archive", files[i])
 		}
 	}
 	for _, entries := range selected {
