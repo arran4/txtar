@@ -17,7 +17,7 @@ import (
 // FS returns the file system form of an Archive.
 // It returns an error if any of the file names in the archive
 // are not valid file system names.
-// The archive must not be modified while the FS is in use.
+// Modify the archive only through the FileSystem while it is in use.
 //
 // If the file system detects that it has been modified, calls to the
 // file system return an ErrModified error.
@@ -47,10 +47,10 @@ var ErrModified error = errors.New("txtar.Archive has been modified during txtar
 // represented as a map from valid path names to information about the
 // files or directories they represent.
 //
-// File system operations are read only. Modifications to the underlying
-// *Archive may race. To help prevent this, the filesystem tries
-// to detect modification during Open and return ErrModified if it
-// is able to detect a modification.
+// FileSystem mutation methods update the archive and index together on success.
+// Failed mutations leave both unchanged. FileSystem and its writers are not
+// safe for concurrent use. Do not modify the underlying Archive directly;
+// Open detects some such modifications and returns ErrModified.
 type FileSystem struct {
 	ar    *Archive
 	nodes map[string]*node
@@ -158,6 +158,7 @@ func (fsys *FileSystem) ReadFile(name string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrInvalid}
 }
 
+// Create buffers a file until Close commits it. A writer may be closed only once.
 func (fsys *FileSystem) Create(name string) (io.WriteCloser, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "create", Path: name, Err: fs.ErrInvalid}
@@ -166,33 +167,52 @@ func (fsys *FileSystem) Create(name string) (io.WriteCloser, error) {
 }
 
 type fileWriter struct {
-	fsys *FileSystem
-	name string
-	buf  []byte
+	fsys   *FileSystem
+	name   string
+	buf    []byte
+	closed bool
 }
 
 func (w *fileWriter) Write(p []byte) (int, error) {
+	if w.closed {
+		return 0, fs.ErrClosed
+	}
 	w.buf = append(w.buf, p...)
 	return len(p), nil
 }
 
 func (w *fileWriter) Close() error {
-	w.fsys.ar.Set(w.name, w.buf)
-	return w.fsys.reload()
+	if w.closed {
+		return fs.ErrClosed
+	}
+	w.closed = true
+	return w.fsys.mutate(func(candidate *Archive) {
+		candidate.Set(w.name, w.buf)
+	})
 }
 
-func (fsys *FileSystem) reload() error {
-	root := &node{fileinfo: fileinfo{path: ".", mode: readOnlyDir}}
-	fsys.nodes = map[string]*node{root.path: root}
-	return initFiles(fsys)
+// Validate a proposed archive against a fresh index before publishing either.
+// Copy file entries because Archive.Set/Delete mutate their backing slice.
+func (fsys *FileSystem) mutate(edit func(*Archive)) error {
+	candidate := *fsys.ar
+	candidate.Files = slices.Clone(candidate.Files)
+	edit(&candidate)
+	next, err := FS(&candidate)
+	if err != nil {
+		return err
+	}
+	fsys.ar.Files = candidate.Files
+	fsys.nodes = next.nodes
+	return nil
 }
 
 func (fsys *FileSystem) Remove(name string) error {
 	if !fs.ValidPath(name) {
 		return &fs.PathError{Op: "remove", Path: name, Err: fs.ErrInvalid}
 	}
-	fsys.ar.Delete(name)
-	return fsys.reload()
+	return fsys.mutate(func(candidate *Archive) {
+		candidate.Delete(name)
+	})
 }
 
 func (fsys *FileSystem) Rename(oldName, newName string) error {
@@ -205,10 +225,13 @@ func (fsys *FileSystem) Rename(oldName, newName string) error {
 		return err
 	}
 
-	fsys.ar.Set(newName, data)
-	fsys.ar.Delete(oldName)
-
-	return fsys.reload()
+	if oldName == newName {
+		return nil
+	}
+	return fsys.mutate(func(candidate *Archive) {
+		candidate.Set(newName, data)
+		candidate.Delete(oldName)
+	})
 }
 
 // A fileinfo implements fs.FileInfo and fs.DirEntry for a given archive file.
