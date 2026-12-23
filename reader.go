@@ -10,13 +10,19 @@ import (
 // Reader provides sequential access to the contents of a txtar archive.
 // Reader.Read reads from the current file in the archive.
 // Reader.Next advances to the next file.
+// Streaming content consists of original bytes, without adding a final newline.
+// Parse and ParseFile normalize missing final newlines in materialized archives.
 type Reader struct {
-	r             *bufio.Reader
-	atStartOfLine bool
-	nextFile      File
-	nextFileValid bool
-	filesStarted  bool
-	pending       []byte
+	r                *bufio.Reader
+	atStartOfLine    bool
+	nextFile         File
+	nextFileValid    bool
+	filesStarted     bool
+	pending          []byte
+	commentRead      bool
+	offset           int64
+	nextMarkerOffset int64
+	markerOffset     int64
 }
 
 // NewReader creates a new Reader reading from r.
@@ -39,6 +45,7 @@ func (r *Reader) Next() (File, error) {
 		f := r.nextFile
 		r.nextFileValid = false
 		r.nextFile = File{}
+		r.markerOffset = r.nextMarkerOffset
 		return f, nil
 	}
 
@@ -53,25 +60,37 @@ func (r *Reader) Next() (File, error) {
 		f := r.nextFile
 		r.nextFileValid = false
 		r.nextFile = File{}
+		r.markerOffset = r.nextMarkerOffset
 		return f, nil
 	}
 
 	return File{}, io.EOF
 }
 
+// MarkerOffset returns the physical byte offset of the marker for the most
+// recent successful Next call (zero before the first Next).
+func (r *Reader) MarkerOffset() int64 { return r.markerOffset }
+
 // ReadComment reads the archive comment from the stream.
 // It can only be called at the beginning of the stream, before the first call to Next.
 // If the comment has already been skipped or read, it returns an error.
 func (r *Reader) ReadComment() ([]byte, error) {
-	if r.filesStarted || r.nextFileValid {
+	if r.filesStarted || r.commentRead || r.nextFileValid {
 		return nil, fmt.Errorf("comment already skipped")
 	}
+	r.commentRead = true
 	return io.ReadAll(r)
 }
 
 // Read reads from the current file in the archive.
 // It returns 0, io.EOF when the end of the file is reached.
 func (r *Reader) Read(p []byte) (n int, err error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	r.commentRead = true
+	defer func() { r.offset += int64(n) }()
+
 	if r.nextFileValid {
 		return 0, io.EOF
 	}
@@ -101,6 +120,8 @@ func (r *Reader) Read(p []byte) (n int, err error) {
 			if err == nil || err == io.EOF {
 				name, _ := isMarker(line)
 				if name != "" {
+					r.nextMarkerOffset = r.offset
+					r.offset += int64(len(line))
 					r.nextFile = File{Name: name}
 					r.nextFileValid = true
 					r.atStartOfLine = true
@@ -176,7 +197,7 @@ func (r *Reader) All() iter.Seq2[File, error] {
 }
 
 // AllWithData returns an iterator over the files in the archive.
-// The yielded File has its Data field populated with the file content.
+// The yielded File has its Data field populated with the original file bytes.
 func (r *Reader) AllWithData() iter.Seq2[File, error] {
 	return func(yield func(File, error) bool) {
 		for {
