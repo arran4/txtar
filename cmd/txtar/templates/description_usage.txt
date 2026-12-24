@@ -3,16 +3,13 @@ Usage: txtar description [flags...] <archive> [text...]
 
 Show or edit archive description
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
-
 
 Flags:
-    --replace, -r        (default: false)   Replace description
-    --append, -a         (default: false)   Append to description
-    --edit, -e *string   (default: nil)     Edit specific lines (format: <start>-<end>)
+    {{formatFlagRow 20 18 "--replace, -r" "(default: false)" "Replace description"}}
+    {{formatFlagRow 20 18 "--append, -a" "(default: false)" "Append to description"}}
+    {{formatFlagRow 20 18 "--edit, -e *string" "(default: nil)" "Edit specific lines (format: <start>-<end>)"}}
+    {{formatFlagRow 20 18 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    <archive>  Archive file
-    [text...]  Text to use
+    {{formatHelpRow 9 "<archive>" "Archive file"}}
+    {{formatHelpRow 9 "[text...]" "Text to use"}}

@@ -2,24 +2,12 @@
 Usage: txtar <subcommand>
 
 Subcommands:
-{{if .Recursive}}
-    add                                      Add files to archive
-    append                                   Alias for add
-    cat                                      Extract or display archive content
-    comment                                  Show or set archive comment
-    create                                   Create a new archive
-    delete                                   Delete files from archive
-    description                              Show or edit archive description
-    extract                                  Extract files from an archive
-    list                                     List files in archive with index, offset, size, name
-{{else}}
-    add        Add files to archive
-    append     Alias for add
-    cat        Extract or display archive content
-    comment    Show or set archive comment
-    create     Create a new archive
-    delete     Delete files from archive
-    description Show or edit archive description
-    extract    Extract files from an archive
-    list       List files in archive with index, offset, size, name
-{{end}}
+    {{formatHelpRow 11 "add" "Add files to archive"}}
+    {{formatHelpRow 11 "append" "Alias for add"}}
+    {{formatHelpRow 11 "cat" "Extract or display archive content"}}
+    {{formatHelpRow 11 "comment" "Show or set archive comment"}}
+    {{formatHelpRow 11 "create" "Create a new archive"}}
+    {{formatHelpRow 11 "delete" "Delete files from archive"}}
+    {{formatHelpRow 11 "description" "Show or edit archive description"}}
+    {{formatHelpRow 11 "extract" "Extract files from an archive"}}
+    {{formatHelpRow 11 "list" "List files in archive with index, offset, size, name"}}

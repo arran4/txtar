@@ -3,15 +3,12 @@ Usage: txtar append [flags...] <archive> [files...]
 
 Alias for add
 
-Subcommands:
-    help         Print this help message
-    usage        Print this usage message
-
 
 Flags:
-    --recursive, -r    (default: false)   Recursive
-    --follow, -f       (default: false)   Follow symlinks
+    {{formatFlagRow 17 18 "--recursive, -r" "(default: false)" "Recursive"}}
+    {{formatFlagRow 17 18 "--follow, -f" "(default: false)" "Follow symlinks"}}
+    {{formatFlagRow 17 18 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
-    <archive>  Archive file
-    [files...] Files to append
+    {{formatHelpRow 10 "<archive>" "Archive file"}}
+    {{formatHelpRow 10 "[files...]" "Files to append"}}

@@ -136,6 +136,10 @@ w.Close()
 data, err := fs.ReadFile(fsys, "file.txt")
 ```
 
+## Regenerate the CLI
+
+Edit command declarations in `cli/commands.go`, then run `go generate .` from the repository root with Go 1.26 or newer. The generator version is pinned in `generate.go`. Generated command files are checked in; ordinary builds do not require the generator or its dependencies.
+
 ## License
 
 BSD-style (see LICENSE).
