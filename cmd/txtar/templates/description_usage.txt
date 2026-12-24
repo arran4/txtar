@@ -5,10 +5,10 @@ Show or edit archive description
 
 
 Flags:
-    {{formatFlagRow 20 18 "--replace, -r" "(default: false)" "Replace description"}}
-    {{formatFlagRow 20 18 "--append, -a" "(default: false)" "Append to description"}}
-    {{formatFlagRow 20 18 "--edit, -e *string" "(default: nil)" "Edit specific lines (format: <start>-<end>)"}}
-    {{formatFlagRow 20 18 "-h, --help" "" "Print this help message"}}
+    {{formatFlagRow 20 20 "--replace, -r" "(default: false)" "Replace description"}}
+    {{formatFlagRow 20 20 "--append, -a" "(default: false)" "Append to description"}}
+    {{formatFlagRow 20 20 "--edit, -e *string" "(default: <unset>)" "Edit specific lines (format: <start>-<end>)"}}
+    {{formatFlagRow 20 20 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
     {{formatHelpRow 9 "<archive>" "Archive file"}}

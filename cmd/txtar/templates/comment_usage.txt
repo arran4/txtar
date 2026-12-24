@@ -5,9 +5,9 @@ Show or set archive comment
 
 
 Flags:
-    {{formatFlagRow 23 16 "--comment, -c *string" "(default: nil)" "Set comment to text"}}
-    {{formatFlagRow 23 16 "--file, -f *string" "(default: nil)" "Set comment from file (use - for stdin)"}}
-    {{formatFlagRow 23 16 "-h, --help" "" "Print this help message"}}
+    {{formatFlagRow 23 20 "--comment, -c *string" "(default: <unset>)" "Set comment to text"}}
+    {{formatFlagRow 23 20 "--file, -f *string" "(default: <unset>)" "Set comment from file (use - for stdin)"}}
+    {{formatFlagRow 23 20 "-h, --help" "" "Print this help message"}}
 
 Positional Arguments:
     {{formatHelpRow 9 "<archive>" "Archive file"}}
