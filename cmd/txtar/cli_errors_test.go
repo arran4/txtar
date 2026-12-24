@@ -24,6 +24,8 @@ func TestInputErrorsAtCLI(t *testing.T) {
 		{"add", "-r", "archive.txtar", "file", "missing"},
 		{"cat", "-t", "archive.txtar", "previous", "missing"},
 		{"delete", "archive.txtar", "previous", "["},
+		{"list", "archive.txtar", "surplus"},
+		{"comment", "-c", "new comment", "archive.txtar", "surplus"},
 	} {
 		t.Run(tc[0]+"/"+tc[len(tc)-1], func(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "archive.txtar"), archive, 0600); err != nil {
